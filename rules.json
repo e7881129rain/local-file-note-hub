@@ -1,0 +1,97 @@
+{
+  "target_base": "~/Documents/Archive",
+  "fallback_dir": "Misc",
+  "log_file": "~/Documents/Archive/archive_log.csv",
+  "date_source": "mtime",
+  "exclude_extensions": [
+    ".lnk",
+    ".url",
+    ".tmp",
+    ".crdownload",
+    ".ini"
+  ],
+  "rules": [
+    {
+      "name": "Notes_MD",
+      "dest_dir": "Notes_MD",
+      "extensions": [
+        ".md",
+        ".markdown",
+        ".txt"
+      ],
+      "keywords": [
+        "note",
+        "筆記",
+        "摘要",
+        "transcript",
+        "逐字稿",
+        "會議"
+      ]
+    },
+    {
+      "name": "All_Markdown_TXT",
+      "dest_dir": "Notes_MD",
+      "extensions": [
+        ".md",
+        ".markdown",
+        ".txt"
+      ]
+    },
+    {
+      "name": "Finance_PDF",
+      "dest_dir": "Finance",
+      "extensions": [
+        ".pdf"
+      ],
+      "keywords": [
+        "帳單",
+        "對帳",
+        "收據",
+        "發票",
+        "invoice",
+        "statement",
+        "receipt"
+      ]
+    },
+    {
+      "name": "Study_And_Manuals_PDF",
+      "dest_dir": "Documents_PDF",
+      "extensions": [
+        ".pdf",
+        ".doc",
+        ".docx"
+      ]
+    },
+    {
+      "name": "Data_And_Sheets",
+      "dest_dir": "Data_Sheets",
+      "extensions": [
+        ".csv",
+        ".xlsx",
+        ".xls",
+        ".tsv",
+        ".json"
+      ]
+    },
+    {
+      "name": "Code_And_Scripts",
+      "dest_dir": "Scripts",
+      "extensions": [
+        ".py",
+        ".sql",
+        ".bat",
+        ".ps1",
+        ".sh"
+      ]
+    },
+    {
+      "name": "Archives_ZIP",
+      "dest_dir": "Packages",
+      "extensions": [
+        ".zip",
+        ".7z",
+        ".rar"
+      ]
+    }
+  ]
+}
