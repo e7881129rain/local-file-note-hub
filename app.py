@@ -257,7 +257,8 @@ with tab_archive:
                     selected_files=selected_names,
                 )
                 action_word = "複製" if mode == "copy" else "搬移"
-                st.success(f"{action_word}完成，共處理 {len(done_rows)} 個檔案")
+                skipped = sum(1 for r in done_rows if r["狀態"] == "已存在略過")
+                st.success(f"{action_word}完成：{len(done_rows) - skipped} 個，已存在略過 {skipped} 個")
                 show_table(done_rows)
                 st.session_state.preview_rows = []
             except Exception as error:

@@ -1,5 +1,6 @@
 import argparse
 import csv
+import filecmp
 from datetime import datetime
 import json
 from pathlib import Path
@@ -11,6 +12,8 @@ ILLEGAL_CHARS_RE = re.compile(r'[\\/:*?"<>|]+')
 MULTI_SPACE_RE = re.compile(r"\s+")
 MULTI_UNDERSCORE_RE = re.compile(r"_+")
 DATE_PREFIX_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_")
+SKIP_NAMES = {"desktop.ini", "thumbs.db"}
+PROGRAM_DIR = Path(__file__).resolve().parent
 
 
 def load_config(config_path: Path) -> dict:
@@ -111,6 +114,9 @@ def archive_folder(
 
     if not source_dir.exists() or not source_dir.is_dir():
         raise FileNotFoundError(f"來源資料夾不存在或非資料夾：{source_dir}")
+    if source_dir.resolve() == PROGRAM_DIR:
+        raise ValueError("不能整理程式所在的資料夾，否則程式檔會被處理")
+    log_resolved = log_path.resolve() if log_path else None
 
     results: list[dict] = []
     action_tag = "COPY" if mode == "copy" else "MOVE"
@@ -121,6 +127,10 @@ def archive_folder(
             continue
         if item.suffix.lower() in exclude_exts:
             continue
+        if item.name.lower() in SKIP_NAMES or item.name.startswith("~$"):
+            continue
+        if log_resolved and item.resolve() == log_resolved:
+            continue
         if selected_files is not None and item.name not in selected_files:
             continue
 
@@ -130,21 +140,28 @@ def archive_folder(
 
         dest_folder = target_base / sub_dir
         new_filename = build_target_filename(item, date_source=date_source)
-        dest_path = resolve_non_conflicting_path(dest_folder, new_filename)
+        existing = dest_folder / new_filename
+        # 複製模式：目的地已有內容完全相同的檔案就略過，避免重複副本
+        duplicate = (mode == "copy" and existing.is_file()
+                     and filecmp.cmp(existing, item, shallow=False))
+        dest_path = existing if duplicate else resolve_non_conflicting_path(dest_folder, new_filename)
 
-        mode_label = f"[DRY-RUN:{action_tag}]" if dry_run else f"[{action_tag}]"
+        tag = "SKIP" if duplicate else action_tag
+        mode_label = f"[DRY-RUN:{tag}]" if dry_run else f"[{tag}]"
+        
         print(f"{mode_label} ({rule_name}) {item.name} -> {dest_path}")
 
         record = {
             "選取": True,
-            "狀態": "預覽" if dry_run else ("已複製" if mode == "copy" else "已搬移"),
+            "狀態": "已存在略過" if duplicate else (
+                "預覽" if dry_run else ("已複製" if mode == "copy" else "已搬移")),
             "規則": rule_name,
             "來源檔案": item.name,
             "目標路徑": str(dest_path),
         }
         results.append(record)
 
-        if not dry_run:
+        if not dry_run and not duplicate:
             dest_folder.mkdir(parents=True, exist_ok=True)
             if mode == "copy":
                 shutil.copy2(str(item), str(dest_path))
