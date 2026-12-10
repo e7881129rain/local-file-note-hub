@@ -162,23 +162,31 @@ def archive_folder(
         results.append(record)
 
         if not dry_run and not duplicate:
-            dest_folder.mkdir(parents=True, exist_ok=True)
-            if mode == "copy":
-                shutil.copy2(str(item), str(dest_path))
-            else:
-                shutil.move(str(item), str(dest_path))
+            try:
+                dest_folder.mkdir(parents=True, exist_ok=True)
+                if mode == "copy":
+                    shutil.copy2(str(item), str(dest_path))
+                else:
+                    shutil.move(str(item), str(dest_path))
+            except OSError as error:
+                print(f"[ERROR] {item.name} -> {dest_path}: {error}")
+                record["狀態"] = f"失敗：{error}"
+                continue
 
             if log_path:
-                append_log(
-                    log_path,
-                    {
-                        "timestamp": datetime.now().isoformat(timespec="seconds"),
-                        "status": status_text,
-                        "rule": rule_name,
-                        "source": str(item),
-                        "destination": str(dest_path),
-                    },
-                )
+                try:
+                    append_log(
+                        log_path,
+                        {
+                            "timestamp": datetime.now().isoformat(timespec="seconds"),
+                            "status": status_text,
+                            "rule": rule_name,
+                            "source": str(item),
+                            "destination": str(dest_path),
+                        },
+                    )
+                except OSError as error:
+                    print(f"[WARN] 紀錄寫入失敗 {item.name}: {error}")
 
     return results
 

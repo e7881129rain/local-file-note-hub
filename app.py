@@ -1,40 +1,20 @@
 from __future__ import annotations
 
-import subprocess
-import sys
+import json
 from pathlib import Path
 
 import streamlit as st
 
 from archiver import archive_folder, load_config
 from check_links import is_broken, iter_links
-from note_cli import SUPPORTED_EXTENSIONS, iter_files, iter_markdown, read_text, search_file
+from note_cli import iter_files, iter_markdown, read_text, search_file
+from ui_utils import pick_folder
 
-PICKER = """
-import sys, tkinter
-from tkinter import filedialog
-window = tkinter.Tk()
-window.withdraw()
-window.attributes("-topmost", True)
-path = filedialog.askdirectory()
-sys.stdout.buffer.write(path.encode("utf-8"))
-"""
 MAX_ROWS = 500
 BASE_DIR = Path(__file__).parent
 DEFAULT_CONFIG = BASE_DIR / "rules.json"
 FORMAT_OPTIONS = [".md", ".csv", ".py", ".txt", ".json", ".sql", ".log"]
 DEFAULT_FORMATS = [".md", ".csv", ".py"]
-
-
-def pick_folder(state_key: str) -> None:
-    done = subprocess.run([sys.executable, "-c", PICKER], capture_output=True)
-    if done.returncode != 0:
-        st.session_state.picker_error = True
-        return
-    st.session_state.picker_error = False
-    path = done.stdout.decode("utf-8").strip()
-    if path:
-        st.session_state[state_key] = path
 
 
 def read_files(root: Path, extensions: list[str]):
@@ -213,7 +193,7 @@ with tab_archive:
                 )
                 st.session_state.preview_src = str(src_path)
                 st.session_state.preview_dst = str(dst_path)
-            except Exception as error:
+            except (OSError, ValueError, json.JSONDecodeError) as error:
                 st.error(f"預覽失敗：{error}")
 
     preview_rows = st.session_state.get("preview_rows", [])
@@ -223,17 +203,20 @@ with tab_archive:
         if sel_col1.button("☑️ 全部勾選"):
             for r in preview_rows:
                 r["選取"] = True
+            st.session_state.editor_version = st.session_state.get("editor_version", 0) + 1
             st.rerun()
         if sel_col2.button("⬜ 全部取消"):
             for r in preview_rows:
                 r["選取"] = False
+            st.session_state.editor_version = st.session_state.get("editor_version", 0) + 1
             st.rerun()
 
+        editor_ver = st.session_state.get("editor_version", 0)
         edited_rows = st.data_editor(
             preview_rows,
             hide_index=True,
             disabled=["狀態", "規則", "來源檔案", "目標路徑"],
-            key="archive_editor",
+            key=f"archive_editor_{editor_ver}",
         )
 
         selected_names = {r["來源檔案"] for r in edited_rows if r.get("選取")}
@@ -261,5 +244,5 @@ with tab_archive:
                 st.success(f"{action_word}完成：{len(done_rows) - skipped} 個，已存在略過 {skipped} 個")
                 show_table(done_rows)
                 st.session_state.preview_rows = []
-            except Exception as error:
+            except (OSError, ValueError, json.JSONDecodeError) as error:
                 st.error(f"執行失敗：{error}")

@@ -41,7 +41,7 @@ def is_broken(note: Path, root: Path, link: str) -> bool | None:
     link = link.strip("<>").strip()
     if not link or link.startswith(("#", "//")) or URL_SCHEME.match(link):
         return None
-    link = unquote(link.split("#", 1)[0])
+    link = unquote(link.split("#", 1)[0].split("?", 1)[0])
     if link.startswith("/"):
         target = root / link.lstrip("/")
     else:
