@@ -1,34 +1,19 @@
 from __future__ import annotations
 
-import subprocess
-import sys
+import filecmp
+import shutil
 from datetime import datetime
 from pathlib import Path
-import shutil
 
 import streamlit as st
 
 from archiver import (append_log, build_target_filename, load_config,
                       match_rule, resolve_non_conflicting_path)
+from ui_utils import pick_folder
 
 APP_DIR = Path(__file__).resolve().parent.parent
 SKIP_NAMES = {"desktop.ini", "thumbs.db"}
 SKIP_SUFFIXES = {".lnk", ".url"}  # 捷徑不搬
-PICKER = """
-import sys, tkinter
-from tkinter import filedialog
-window = tkinter.Tk()
-window.withdraw()
-window.attributes("-topmost", True)
-sys.stdout.buffer.write(filedialog.askdirectory().encode("utf-8"))
-"""
-
-
-def pick_source() -> None:
-    done = subprocess.run([sys.executable, "-c", PICKER], capture_output=True)
-    path = done.stdout.decode("utf-8").strip()
-    if done.returncode == 0 and path:
-        st.session_state.source = path
 
 
 
@@ -53,7 +38,7 @@ def make_plan(source: Path, config_path: Path) -> dict:
         folder = target_base / (rule["dest_dir"] if rule
                                 else config.get("fallback_dir", "Misc"))
         new_name = build_target_filename(item, config.get("date_source", "mtime"))
-        rows.append({"搬移": True, "檔案": item.name,
+        rows.append({"複製": True, "檔案": item.name,
                      "規則": rule["name"] if rule else "FALLBACK",
                      "新檔名": new_name, "目的資料夾": str(folder)})
     return {"source": source, "log_path": log_path, "rows": rows}
@@ -94,7 +79,7 @@ st.set_page_config(page_title="檔案歸檔", layout="wide")
 st.title("檔案歸檔")
 
 st.session_state.setdefault("source", "")
-st.button("📁 選擇來源資料夾", on_click=pick_source)
+st.button("📁 選擇來源資料夾", on_click=pick_folder, args=("source",))
 source_text = st.text_input("來源資料夾", key="source").strip().strip('"')
 config_text = st.text_input("規則設定檔", str(APP_DIR / "rules.json")).strip().strip('"')
 
@@ -104,7 +89,7 @@ inputs = (source_text, config_text)
 if st.session_state.get("plan_inputs") != inputs:
     st.session_state.pop("plan", None)
 
-if st.button("🔍 預覽（不搬移）", type="primary"):
+if st.button("🔍 預覽（不複製）", type="primary"):
     st.session_state.pop("plan", None)
     source = Path(source_text).expanduser()
     if not source_text or not source.is_dir():
@@ -125,14 +110,14 @@ if plan:
         st.info("沒有需要整理的檔案")
     else:
         plan_id = st.session_state.plan_id
-        st.write("取消勾選的檔案不會搬移。")
+        st.write("取消勾選的檔案不會複製。")
         edited = st.data_editor(
             plan["rows"], hide_index=True, key=f"table{plan_id}",
             disabled=["檔案", "規則", "新檔名", "目的資料夾"])
-        chosen = [row for row in edited if row["搬移"]]
-        confirmed = st.checkbox(f"我已確認清單，要搬移 {len(chosen)} 個檔案",
+        chosen = [row for row in edited if row["複製"]]
+        confirmed = st.checkbox(f"我已確認清單，要複製 {len(chosen)} 個檔案",
                                 key=f"confirm{plan_id}")
 
-        if st.button("📦 正式搬移", disabled=not (confirmed and chosen)):
+        if st.button("📦 正式複製", disabled=not (confirmed and chosen)):
             apply_plan(plan, chosen)
             st.session_state.pop("plan")
